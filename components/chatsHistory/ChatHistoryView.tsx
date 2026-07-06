@@ -1,5 +1,7 @@
 "use client";
 
+import { DUMMY_SESSIONS } from "@/lib/dummyChatSessions";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   BiCheckCircle,
@@ -9,61 +11,8 @@ import {
   BiUser,
 } from "react-icons/bi";
 
-interface DummySession {
-  id: string;
-  visitor: string;
-  lastMessage: string;
-  status: "active" | "resolved";
-  messages: number;
-  updatedAt: string;
-}
-
-// Static placeholder data — no backend call. Swap this out once a real
-// conversation-history endpoint exists.
-const DUMMY_SESSIONS: DummySession[] = [
-  {
-    id: "1",
-    visitor: "John Doe",
-    lastMessage: "Can you tell me more about your pricing plans?",
-    status: "active",
-    messages: 12,
-    updatedAt: "2 minutes ago",
-  },
-  {
-    id: "2",
-    visitor: "Sarah Williams",
-    lastMessage: "Thanks, that answered my question!",
-    status: "resolved",
-    messages: 6,
-    updatedAt: "1 hour ago",
-  },
-  {
-    id: "3",
-    visitor: "Anonymous Visitor",
-    lastMessage: "Do you offer a free trial?",
-    status: "active",
-    messages: 3,
-    updatedAt: "3 hours ago",
-  },
-  {
-    id: "4",
-    visitor: "Mike Johnson",
-    lastMessage: "How do I integrate the widget on my site?",
-    status: "resolved",
-    messages: 9,
-    updatedAt: "Yesterday",
-  },
-  {
-    id: "5",
-    visitor: "Anonymous Visitor",
-    lastMessage: "What languages does the chatbot support?",
-    status: "resolved",
-    messages: 4,
-    updatedAt: "2 days ago",
-  },
-];
-
 const ChatHistoryView = () => {
+  const router = useRouter();
   const [query, setQuery] = useState("");
 
   const sessions = DUMMY_SESSIONS.filter(
@@ -173,7 +122,11 @@ const ChatHistoryView = () => {
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {sessions.map((session) => (
-                <tr key={session.id} className="hover:bg-gray-50 transition-colors">
+                <tr
+                  key={session.id}
+                  onClick={() => router.push(`/chats/${session.id}`)}
+                  className="cursor-pointer hover:bg-gray-50 transition-colors"
+                >
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm font-medium text-gray-900">
                       {session.visitor}

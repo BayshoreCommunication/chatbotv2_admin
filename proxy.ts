@@ -4,13 +4,6 @@ import { auth } from "./auth";
 import { fetchUserProfile } from "./lib/fetchUserProfile";
 import { fetchAdminProfile } from "./lib/fetchAdminProfile";
 
-// Pages reachable without being signed in.
-const PUBLIC_PATHS = [
-  "/",
-  "/sign-in",
-  "/create-assistent",
-];
-
 // Static assets + NextAuth's own session/csrf/callback plumbing — never gated,
 // or sign-in itself breaks.
 const EXCLUDED_PATHS = [
@@ -48,26 +41,19 @@ export async function proxy(request: NextRequest) {
       isActiveSession = Boolean(profile);
     }
 
+    // Root path: route based on auth state only.
+    if (pathname === "/") {
+      return NextResponse.redirect(
+        new URL(isActiveSession ? "/dashboard" : "/sign-in", request.url),
+      );
+    }
+
     // Already signed in — don't show the sign-in page again.
     if (isActiveSession && pathname === "/sign-in") {
       return NextResponse.redirect(new URL("/dashboard", request.url));
     }
 
-    if (
-      PUBLIC_PATHS.some(
-        (path) => pathname === path || pathname.startsWith(path + "/"),
-      )
-    ) {
-      return NextResponse.next();
-    }
-
-    // Everything else requires being signed in.
-    if (!isActiveSession) {
-      const url = new URL("/sign-in", request.url);
-      url.searchParams.set("callbackUrl", pathname + request.nextUrl.search);
-      return NextResponse.redirect(url);
-    }
-
+    // Everything else is open, signed in or not.
     return NextResponse.next();
   } catch (error) {
     // A thrown error here (e.g. a corrupted/expired session cookie) would
@@ -75,12 +61,10 @@ export async function proxy(request: NextRequest) {
     // Error" — fall back to treating the visitor as unauthenticated
     // instead of taking the whole site down.
     console.error("💥 [Proxy] Unexpected error:", error);
-    if (PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(path + "/"))) {
-      return NextResponse.next();
+    if (pathname === "/") {
+      return NextResponse.redirect(new URL("/sign-in", request.url));
     }
-    const url = new URL("/sign-in", request.url);
-    url.searchParams.set("callbackUrl", pathname);
-    return NextResponse.redirect(url);
+    return NextResponse.next();
   }
 }
 

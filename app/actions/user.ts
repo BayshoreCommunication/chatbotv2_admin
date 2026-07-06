@@ -32,6 +32,7 @@ export interface UserFull {
   company_name: string;
   company_type: string;
   company_website?: string | null;
+  phone_number?: string | null;
   email: string;
   role: string;
   is_active: boolean;
@@ -166,6 +167,47 @@ export async function getCurrentUserDetails(): Promise<UserDataResponse<UserFull
     };
   } catch (error) {
     console.error("Error fetching user full details:", error);
+    return {
+      ok: false,
+      error: "An unexpected error occurred. Please try again later.",
+      data: null,
+    };
+  }
+}
+
+export async function getUserById(id: string): Promise<UserDataResponse<UserFull>> {
+  const { apiUrl, token } = await getAuthContext();
+
+  if (!token) {
+    return { ok: false, error: "User is not authenticated." };
+  }
+  if (!apiUrl) {
+    return { ok: false, error: "API URL is not configured." };
+  }
+
+  try {
+    const response = await fetch(`${apiUrl}/api/v1/users/${id}`, {
+      method: "GET",
+      headers: authHeader(token),
+      next: { tags: [`user_full_details_${id}`], revalidate: 120 },
+    });
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        statusCode: response.status,
+        error: await parseError(response, "Failed to fetch user details."),
+      };
+    }
+
+    const data = (await response.json()) as UserFull;
+    return {
+      ok: true,
+      statusCode: response.status,
+      data,
+    };
+  } catch (error) {
+    console.error("Error fetching user by id:", error);
     return {
       ok: false,
       error: "An unexpected error occurred. Please try again later.",

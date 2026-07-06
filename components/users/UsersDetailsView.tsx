@@ -1,7 +1,9 @@
 "use client";
 
 import { getAllUserData, UserFull } from "@/app/actions/user";
-import { useCallback, useEffect, useState } from "react";
+import { getUserStage, StageKey } from "@/lib/userStage";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
 import {
   BiCheckShield,
@@ -12,6 +14,7 @@ import {
 } from "react-icons/bi";
 
 const UsersDetailsView = () => {
+  const router = useRouter();
   const [users, setUsers] = useState<UserFull[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -39,8 +42,20 @@ const UsersDetailsView = () => {
       u.email.toLowerCase().includes(query.toLowerCase()),
   );
 
-  const verifiedCount = users.filter((u) => u.is_verified).length;
-  const subscribedCount = users.filter((u) => u.has_paid_subscription).length;
+  const stageCounts = useMemo(() => {
+    const counts: Record<StageKey, number> = {
+      signed_up: 0,
+      verified: 0,
+      trial_not_setup: 0,
+      trial_active: 0,
+      trial_expired: 0,
+      paying: 0,
+    };
+    users.forEach((u) => {
+      counts[getUserStage(u).key] += 1;
+    });
+    return counts;
+  }, [users]);
 
   const stats = [
     {
@@ -51,25 +66,25 @@ const UsersDetailsView = () => {
       iconColor: "text-blue-600",
     },
     {
-      title: "Verified Accounts",
-      value: verifiedCount,
+      title: "Trial – Active & Testing",
+      value: stageCounts.trial_active,
       icon: <BiCheckShield size={20} />,
       color: "bg-green-50",
       iconColor: "text-green-600",
     },
     {
-      title: "Paid Subscribers",
-      value: subscribedCount,
+      title: "Trial – Widget Not Set Up",
+      value: stageCounts.trial_not_setup,
+      icon: <BiUserCheck size={20} />,
+      color: "bg-amber-50",
+      iconColor: "text-amber-600",
+    },
+    {
+      title: "Paying Customers",
+      value: stageCounts.paying,
       icon: <BiCrown size={20} />,
       color: "bg-purple-50",
       iconColor: "text-purple-600",
-    },
-    {
-      title: "Active Accounts",
-      value: users.filter((u) => u.is_active).length,
-      icon: <BiUserCheck size={20} />,
-      color: "bg-orange-50",
-      iconColor: "text-orange-600",
     },
   ];
 
@@ -81,8 +96,8 @@ const UsersDetailsView = () => {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Users</h1>
             <p className="text-sm text-gray-500 mt-1">
-              Companies signed up to the platform — how many people have
-              registered and their subscription status
+              Companies signed up to the platform — track where each one sits
+              in the sign-up → trial → paid journey
             </p>
           </div>
           <div className="relative">
@@ -138,10 +153,10 @@ const UsersDetailsView = () => {
                   Email
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                  Plan
+                  Journey Stage
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                  Verified
+                  Plan
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
                   Status
@@ -162,10 +177,10 @@ const UsersDetailsView = () => {
                         <div className="h-4 w-40 bg-gray-100 animate-pulse rounded"></div>
                       </td>
                       <td className="px-6 py-4">
-                        <div className="h-4 w-20 bg-gray-100 animate-pulse rounded"></div>
+                        <div className="h-4 w-32 bg-gray-100 animate-pulse rounded"></div>
                       </td>
                       <td className="px-6 py-4">
-                        <div className="h-4 w-16 bg-gray-100 animate-pulse rounded"></div>
+                        <div className="h-4 w-20 bg-gray-100 animate-pulse rounded"></div>
                       </td>
                       <td className="px-6 py-4">
                         <div className="h-4 w-16 bg-gray-100 animate-pulse rounded"></div>
@@ -175,54 +190,57 @@ const UsersDetailsView = () => {
                       </td>
                     </tr>
                   ))
-                : filtered.map((user) => (
-                    <tr key={user.id} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-medium text-gray-900">
-                          {user.company_name}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-700">{user.email}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-medium ${
-                            user.has_paid_subscription
-                              ? "bg-purple-50 text-purple-700"
-                              : "bg-gray-100 text-gray-600"
-                          }`}
-                        >
-                          {user.subscription_type}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-medium ${
-                            user.is_verified
-                              ? "bg-green-50 text-green-700"
-                              : "bg-amber-50 text-amber-700"
-                          }`}
-                        >
-                          {user.is_verified ? "Verified" : "Pending"}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-medium ${
-                            user.is_active
-                              ? "bg-green-50 text-green-700"
-                              : "bg-red-50 text-red-700"
-                          }`}
-                        >
-                          {user.is_active ? "Active" : "Inactive"}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {new Date(user.created_at).toLocaleDateString()}
-                      </td>
-                    </tr>
-                  ))}
+                : filtered.map((user) => {
+                    const stage = getUserStage(user);
+                    return (
+                      <tr
+                        key={user.id}
+                        onClick={() => router.push(`/users/${user.id}`)}
+                        className="cursor-pointer hover:bg-gray-50 transition-colors"
+                      >
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm font-medium text-gray-900">
+                            {user.company_name}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-700">{user.email}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-medium ${stage.badgeClass}`}
+                          >
+                            {stage.label}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-medium ${
+                              user.has_paid_subscription
+                                ? "bg-purple-50 text-purple-700"
+                                : "bg-gray-100 text-gray-600"
+                            }`}
+                          >
+                            {user.subscription_type}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-medium ${
+                              user.is_active
+                                ? "bg-green-50 text-green-700"
+                                : "bg-red-50 text-red-700"
+                            }`}
+                          >
+                            {user.is_active ? "Active" : "Inactive"}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          {new Date(user.created_at).toLocaleDateString()}
+                        </td>
+                      </tr>
+                    );
+                  })}
             </tbody>
           </table>
         </div>
