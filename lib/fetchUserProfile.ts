@@ -1,32 +1,23 @@
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "https://api.bayshorecommunication.com";
+import type { UserFull } from "@/app/actions/user";
 
-export interface UserProfileData {
-  id: string;
-  name?: string;
-  companyName?: string;
-  companyType?: string;
-  website?: string | null;
-  avatar?: string | null;
-  email?: string;
-  role?: string;
-  is_subscribed: boolean;
-  has_paid_subscription: boolean;
-  subscription_type: string;
-}
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.bayshorecommunication.com";
 
-export async function fetchUserProfile(
-  token: string
-): Promise<UserProfileData | null> {
+// GET /api/user returns the caller's own company account and already filters
+// is_active=true server-side, so a null return here means "no longer a
+// valid, active company account" (deactivated, deleted, etc).
+export async function fetchUserProfile(token: string): Promise<UserFull | null> {
   try {
     const res = await fetch(`${API_URL}/api/user`, {
+      method: "GET",
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
+
     if (!res.ok) return null;
-    const data = await res.json();
-    return (data?.payload?.user as UserProfileData) ?? null;
-  } catch {
+
+    return (await res.json()) as UserFull;
+  } catch (error) {
+    console.error("Error fetching user profile:", error);
     return null;
   }
 }
