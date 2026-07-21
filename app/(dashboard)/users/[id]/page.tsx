@@ -39,7 +39,7 @@ function StepCircle({
         complete
           ? "border-green-500 bg-green-500 text-white"
           : current
-            ? "border-blue-500 bg-blue-50 text-blue-600"
+            ? "border-primary bg-primary/10 text-primary-dark"
             : "border-gray-200 bg-white text-gray-300"
       }`}
     >
@@ -116,7 +116,7 @@ function JourneyTracker({ steps }: { steps: JourneyStep[] }) {
                 <StepCircle complete={complete} current={current} index={i} />
                 <p
                   className={`mt-3 text-sm font-medium ${
-                    complete ? "text-gray-900" : current ? "text-blue-600" : "text-gray-400"
+                    complete ? "text-gray-900" : current ? "text-primary-dark" : "text-gray-400"
                   }`}
                 >
                   {step.label}
@@ -144,7 +144,7 @@ function JourneyTracker({ steps }: { steps: JourneyStep[] }) {
               <div className="pb-6 pt-1.5">
                 <p
                   className={`text-sm font-medium ${
-                    complete ? "text-gray-900" : current ? "text-blue-600" : "text-gray-400"
+                    complete ? "text-gray-900" : current ? "text-primary-dark" : "text-gray-400"
                   }`}
                 >
                   {step.label}

@@ -162,7 +162,7 @@ const AdminsDetailsView = () => {
           {isSuperAdmin && (
             <button
               onClick={openCreateModal}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
+              className="flex items-center gap-2 px-4 py-2 bg-thunder-black text-white rounded-lg text-sm font-medium hover:bg-thunder-black/90 transition-colors"
             >
               <BiPlus size={18} />
               Add Admin
@@ -318,7 +318,7 @@ const AdminsDetailsView = () => {
                   required
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
                 />
               </div>
 
@@ -331,7 +331,7 @@ const AdminsDetailsView = () => {
                   required
                   value={form.email}
                   onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
                 />
               </div>
 
@@ -347,7 +347,7 @@ const AdminsDetailsView = () => {
                     minLength={6}
                     value={form.password}
                     onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                    className="w-full rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+                    className="w-full rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
                   />
                 </div>
               </div>
@@ -361,7 +361,7 @@ const AdminsDetailsView = () => {
                   onChange={(e) =>
                     setForm((f) => ({ ...f, role: e.target.value as "admin" | "manager" }))
                   }
-                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
                 >
                   <option value="admin">Admin</option>
                   <option value="manager">Manager</option>
@@ -393,7 +393,7 @@ const AdminsDetailsView = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                  className="rounded-lg bg-thunder-black px-4 py-2 text-sm font-medium text-white hover:bg-thunder-black/90 disabled:opacity-60"
                 >
                   {submitting ? "Saving…" : editingId ? "Save Changes" : "Create Admin"}
                 </button>

@@ -65,13 +65,13 @@ export default async function ChatDetailsPage({
                   className={`max-w-[75%] rounded-2xl px-4 py-2 text-sm ${
                     msg.sender === "visitor"
                       ? "bg-gray-100 text-gray-900"
-                      : "bg-blue-600 text-white"
+                      : "bg-thunder-black text-white"
                   }`}
                 >
                   <p>{msg.text}</p>
                   <p
                     className={`mt-1 text-[11px] ${
-                      msg.sender === "visitor" ? "text-gray-400" : "text-blue-100"
+                      msg.sender === "visitor" ? "text-gray-400" : "text-gray-300"
                     }`}
                   >
                     {msg.time}

@@ -26,8 +26,8 @@ const ChatHistoryView = () => {
       title: "Total Chats",
       value: DUMMY_SESSIONS.length,
       icon: <BiMessageDetail size={20} />,
-      color: "bg-blue-50",
-      iconColor: "text-blue-600",
+      color: "bg-primary/10",
+      iconColor: "text-primary-dark",
     },
     {
       title: "Active Now",
@@ -69,7 +69,7 @@ const ChatHistoryView = () => {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search conversations..."
-              className="w-64 rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+              className="w-64 rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
             />
           </div>
         </div>

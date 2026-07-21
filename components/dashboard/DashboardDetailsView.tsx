@@ -88,8 +88,8 @@ const DashboardDetailsView = () => {
       value: totalCompanies,
       subtitle: "Companies signed up to the platform",
       icon: <BiBuildings size={22} />,
-      color: "bg-blue-50",
-      iconColor: "text-blue-600",
+      color: "bg-primary/10",
+      iconColor: "text-primary-dark",
     },
     {
       title: "Active Subscriptions",
@@ -141,8 +141,8 @@ const DashboardDetailsView = () => {
       value: `${(stats?.avg_kb_score ?? 0).toFixed(1)} / 100`,
       subtitle: "Average knowledge-base training score",
       icon: <BiBrain size={18} />,
-      color: "text-blue-600",
-      bar: "bg-blue-500",
+      color: "text-primary-dark",
+      bar: "bg-primary",
       ratio: Math.round(stats?.avg_kb_score ?? 0),
     },
   ];
@@ -241,10 +241,10 @@ const DashboardDetailsView = () => {
                     type="monotone"
                     dataKey="count"
                     name="Sign-ups"
-                    stroke="#3b82f6"
+                    stroke="#00e0da"
                     strokeWidth={3}
                     dot={false}
-                    activeDot={{ r: 6, fill: "#3b82f6", strokeWidth: 2, stroke: "#fff" }}
+                    activeDot={{ r: 6, fill: "#00e0da", strokeWidth: 2, stroke: "#fff" }}
                   />
                 </LineChart>
               </ResponsiveContainer>

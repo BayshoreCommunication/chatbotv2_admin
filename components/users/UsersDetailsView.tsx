@@ -62,8 +62,8 @@ const UsersDetailsView = () => {
       title: "Total Sign-ups",
       value: total,
       icon: <BiUserPlus size={20} />,
-      color: "bg-blue-50",
-      iconColor: "text-blue-600",
+      color: "bg-primary/10",
+      iconColor: "text-primary-dark",
     },
     {
       title: "Trial – Active & Testing",
@@ -106,7 +106,7 @@ const UsersDetailsView = () => {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by company or email..."
-              className="w-64 rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+              className="w-64 rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
             />
           </div>
         </div>
