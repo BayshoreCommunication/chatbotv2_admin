@@ -13,12 +13,24 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://admin.goconverto.com";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "Go Converto Admin",
   description: "Internal admin panel for managing the Go Converto platform.",
+  openGraph: {
+    title: "Go Converto Admin",
+    description: "Internal admin panel for managing the Go Converto platform.",
+    url: SITE_URL,
+    siteName: "Go Converto Admin",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Go Converto Admin",
+    description: "Internal admin panel for managing the Go Converto platform.",
+  },
   // Internal staff tool — never index it.
   robots: { index: false, follow: false },
 };
