@@ -1,6 +1,12 @@
 "use client";
 
-import { getPlatformStatsAction, type PlatformStats } from "@/app/actions/dashboard";
+import {
+  getPlatformStatsAction,
+  getSignupTrendsAction,
+  type PlatformStats,
+  type SignupTrendPeriod,
+  type SignupTrends,
+} from "@/app/actions/dashboard";
 import { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import {
@@ -14,6 +20,7 @@ import {
 } from "react-icons/bi";
 import {
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -22,17 +29,19 @@ import {
   YAxis,
 } from "recharts";
 
-const PLAN_ORDER = ["free", "starter", "professional", "enterprise"] as const;
+// Kept in sync with dashboard/config/pricing.ts (the actual sold plans) —
+// "free" is the 14-day trial tier every company starts on before checkout.
+const PLAN_ORDER = ["free", "professional", "advanced", "enterprise"] as const;
 const PLAN_LABELS: Record<string, string> = {
-  free: "Free",
-  starter: "Starter",
+  free: "14-Day Free Trial",
   professional: "Professional",
+  advanced: "Advanced",
   enterprise: "Enterprise",
 };
 const PLAN_COLORS: Record<string, string> = {
   free: "bg-gray-400",
-  starter: "bg-blue-400",
-  professional: "bg-purple-500",
+  professional: "bg-blue-500",
+  advanced: "bg-purple-500",
   enterprise: "bg-orange-500",
 };
 
@@ -46,6 +55,10 @@ const DashboardDetailsView = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const [trendPeriod, setTrendPeriod] = useState<SignupTrendPeriod>("monthly");
+  const [trends, setTrends] = useState<SignupTrends | null>(null);
+  const [trendsLoading, setTrendsLoading] = useState(true);
 
   // Fetch logic lives inline in the effect (rather than a separately defined
   // useCallback referenced by name) so it's recognized as a standard "sync on
@@ -71,6 +84,30 @@ const DashboardDetailsView = () => {
       ignore = true;
     };
   }, [refreshKey]);
+
+  // Separate effect keyed on the monthly/yearly toggle too, so switching
+  // periods re-fetches without needing to touch the rest of the dashboard.
+  useEffect(() => {
+    let ignore = false;
+    setTrendsLoading(true);
+
+    (async () => {
+      const res = await getSignupTrendsAction(trendPeriod);
+      if (ignore) return;
+
+      if (res.ok) {
+        setTrends(res.data);
+      } else {
+        toast.error(res.error || "Failed to load sign-up trends");
+      }
+
+      setTrendsLoading(false);
+    })();
+
+    return () => {
+      ignore = true;
+    };
+  }, [trendPeriod, refreshKey]);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -198,23 +235,43 @@ const DashboardDetailsView = () => {
 
       {/* Chart + Plan Distribution */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Sign-ups Chart */}
+        {/* Sign-ups / Leads / Conversions Chart */}
         <div className="rounded border border-gray-200 bg-white p-6 lg:col-span-2">
-          <h2 className="mb-6 text-base font-bold text-gray-900">
-            New Sign-ups (last 12 months)
-          </h2>
+          <div className="mb-6 flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h2 className="text-base font-bold text-gray-900">Growth Trends</h2>
+              <p className="mt-0.5 text-xs text-gray-500">
+                Sign-ups, leads captured, and trial→paid conversions
+              </p>
+            </div>
+            <div className="inline-flex items-center rounded-lg border border-gray-200 p-1">
+              {(["monthly", "yearly"] as const).map((period) => (
+                <button
+                  key={period}
+                  onClick={() => setTrendPeriod(period)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition-colors ${
+                    trendPeriod === period
+                      ? "bg-thunder-black text-white"
+                      : "text-gray-500 hover:bg-gray-50"
+                  }`}
+                >
+                  {period}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="h-80">
-            {loading ? (
+            {trendsLoading ? (
               <div className="h-full w-full animate-pulse rounded bg-gray-100" />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart
-                  data={stats?.signups_by_month ?? []}
+                  data={trends?.points ?? []}
                   margin={{ top: 5, right: 20, left: 0, bottom: 5 }}
                 >
                   <CartesianGrid strokeDasharray="5 5" stroke="#e5e7eb" vertical={false} />
                   <XAxis
-                    dataKey="month"
+                    dataKey="label"
                     stroke="#9ca3af"
                     style={{ fontSize: "12px", fontWeight: 500 }}
                     tickLine={false}
@@ -237,14 +294,36 @@ const DashboardDetailsView = () => {
                     }}
                     cursor={{ stroke: "#e5e7eb", strokeWidth: 1 }}
                   />
+                  <Legend
+                    wrapperStyle={{ fontSize: "12px", paddingTop: "12px" }}
+                    iconType="circle"
+                  />
                   <Line
                     type="monotone"
-                    dataKey="count"
+                    dataKey="signups"
                     name="Sign-ups"
                     stroke="#00e0da"
                     strokeWidth={3}
                     dot={false}
                     activeDot={{ r: 6, fill: "#00e0da", strokeWidth: 2, stroke: "#fff" }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="leads"
+                    name="Leads"
+                    stroke="#a855f7"
+                    strokeWidth={3}
+                    dot={false}
+                    activeDot={{ r: 6, fill: "#a855f7", strokeWidth: 2, stroke: "#fff" }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="conversions"
+                    name="Conversions"
+                    stroke="#f97316"
+                    strokeWidth={3}
+                    dot={false}
+                    activeDot={{ r: 6, fill: "#f97316", strokeWidth: 2, stroke: "#fff" }}
                   />
                 </LineChart>
               </ResponsiveContainer>

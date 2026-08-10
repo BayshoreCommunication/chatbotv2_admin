@@ -7,10 +7,13 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.bayshorecommunic
 export interface Notification {
   id: string;
   company_id: string;
+  company_name: string;
+  company_email: string;
   type: string;
   title: string;
   message: string;
   lead_id: string | null;
+  session_id: string | null;
   is_read: boolean;
   created_at: string;
 }
@@ -20,7 +23,13 @@ async function getAuthToken() {
   return (session?.user as any)?.accessToken;
 }
 
-export async function getNotificationsAction(): Promise<{
+// Cross-company — this is the admin panel, not a single company's dashboard.
+// The company-scoped /api/v1/notifications/... endpoints require a
+// `users`-collection token and always 401 for an admin session, so this
+// hits the /admin/notifications endpoints instead.
+export async function getNotificationsAction(
+  limit: number = 20,
+): Promise<{
   ok: boolean;
   data?: Notification[];
   error?: string;
@@ -29,11 +38,14 @@ export async function getNotificationsAction(): Promise<{
   if (!token) return { ok: false, error: "Not authenticated" };
 
   try {
-    const response = await fetch(`${API_URL}/api/v1/notifications/`, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
+    const response = await fetch(
+      `${API_URL}/api/v1/admin/notifications?limit=${limit}`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
@@ -41,7 +53,7 @@ export async function getNotificationsAction(): Promise<{
     }
 
     const data = await response.json();
-    return { ok: true, data };
+    return { ok: true, data: data.notifications };
   } catch (error) {
     console.error("Error in getNotificationsAction:", error);
     return { ok: false, error: "Network error" };
@@ -57,7 +69,7 @@ export async function getUnreadNotificationCountAction(): Promise<{
   if (!token) return { ok: false, error: "Not authenticated" };
 
   try {
-    const response = await fetch(`${API_URL}/api/v1/notifications/unread-count`, {
+    const response = await fetch(`${API_URL}/api/v1/admin/notifications/unread-count`, {
       method: "GET",
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
@@ -84,7 +96,7 @@ export async function markAllNotificationsReadAction(): Promise<{
   if (!token) return { ok: false, error: "Not authenticated" };
 
   try {
-    const response = await fetch(`${API_URL}/api/v1/notifications/read-all`, {
+    const response = await fetch(`${API_URL}/api/v1/admin/notifications/mark-read`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
     });

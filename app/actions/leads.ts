@@ -7,6 +7,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.bayshorecommunic
 export interface Lead {
   id: string;
   company_id: string;
+  company_name: string;
+  company_email: string;
   session_id: string;
   name: string | null;
   email: string | null;
@@ -16,9 +18,16 @@ export interface Lead {
   created_at: string;
 }
 
+export interface LeadsData {
+  leads: Lead[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface LeadsResponse {
   ok: boolean;
-  data?: Lead[];
+  data?: LeadsData;
   error?: string;
 }
 
@@ -27,12 +36,24 @@ async function getAuthToken() {
   return (session?.user as any)?.accessToken;
 }
 
-export async function getLeadsAction(): Promise<LeadsResponse> {
+// Cross-company — this is the admin panel, not a single company's dashboard.
+// The company-scoped /api/v1/leads/... endpoints require a `users`-collection
+// token and always 401 for an admin session, so this hits the /admin/leads
+// endpoints instead.
+export async function getLeadsAction(
+  limit: number = 20,
+  offset: number = 0,
+): Promise<LeadsResponse> {
   const token = await getAuthToken();
   if (!token) return { ok: false, error: "Not authenticated" };
 
   try {
-    const response = await fetch(`${API_URL}/api/v1/leads/`, {
+    const query = new URLSearchParams({
+      limit: String(limit),
+      offset: String(offset),
+    }).toString();
+
+    const response = await fetch(`${API_URL}/api/v1/admin/leads?${query}`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -53,14 +74,16 @@ export async function getLeadsAction(): Promise<LeadsResponse> {
   }
 }
 
-export async function searchLeadsAction(query: string): Promise<LeadsResponse> {
+export async function searchLeadsAction(
+  query: string,
+): Promise<{ ok: boolean; data?: Lead[]; error?: string }> {
   const token = await getAuthToken();
   if (!token) return { ok: false, error: "Not authenticated" };
   if (!query.trim()) return { ok: true, data: [] };
 
   try {
     const response = await fetch(
-      `${API_URL}/api/v1/leads/search?q=${encodeURIComponent(query)}`,
+      `${API_URL}/api/v1/admin/leads/search?q=${encodeURIComponent(query)}`,
       {
         method: "GET",
         headers: { Authorization: `Bearer ${token}` },
@@ -73,8 +96,8 @@ export async function searchLeadsAction(query: string): Promise<LeadsResponse> {
       return { ok: false, error: errorData.detail || "Search failed" };
     }
 
-    const data = await response.json();
-    return { ok: true, data };
+    const data: LeadsData = await response.json();
+    return { ok: true, data: data.leads };
   } catch (error) {
     console.error("Error in searchLeadsAction:", error);
     return { ok: false, error: "Network error" };
@@ -89,7 +112,7 @@ export async function setLeadContactedAction(
   if (!token) return { ok: false, error: "Not authenticated" };
 
   try {
-    const response = await fetch(`${API_URL}/api/v1/leads/${leadId}/contacted`, {
+    const response = await fetch(`${API_URL}/api/v1/admin/leads/${leadId}/contacted`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -116,7 +139,7 @@ export async function deleteLeadAction(leadId: string): Promise<{ ok: boolean; e
   if (!token) return { ok: false, error: "Not authenticated" };
 
   try {
-    const response = await fetch(`${API_URL}/api/v1/leads/${leadId}`, {
+    const response = await fetch(`${API_URL}/api/v1/admin/leads/${leadId}`, {
       method: "DELETE",
       headers: {
         Authorization: `Bearer ${token}`,

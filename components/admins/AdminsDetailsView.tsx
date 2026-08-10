@@ -8,7 +8,8 @@ import {
   listAdminsAction,
   updateAdminAction,
 } from "@/app/actions/auth";
-import { useCallback, useEffect, useState } from "react";
+import Pagination from "@/components/shared/Pagination";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
 import {
   BiCog,
@@ -19,6 +20,9 @@ import {
   BiUser,
   BiX,
 } from "react-icons/bi";
+import { FiEye, FiEyeOff } from "react-icons/fi";
+
+const PAGE_SIZE = 10;
 
 type FormState = {
   name: string;
@@ -52,6 +56,8 @@ const AdminsDetailsView = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
+  const [page, setPage] = useState(1);
+  const [showPassword, setShowPassword] = useState(false);
 
   const fetchAdmins = useCallback(async () => {
     setLoading(true);
@@ -73,9 +79,17 @@ const AdminsDetailsView = () => {
     fetchAdmins();
   }, [fetchAdmins]);
 
+  const totalPages = Math.max(1, Math.ceil(admins.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedAdmins = useMemo(
+    () => admins.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [admins, currentPage],
+  );
+
   const openCreateModal = () => {
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setShowPassword(false);
     setShowModal(true);
   };
 
@@ -88,6 +102,7 @@ const AdminsDetailsView = () => {
       role: admin.role === "manager" ? "manager" : "admin",
       is_active: admin.is_active,
     });
+    setShowPassword(false);
     setShowModal(true);
   };
 
@@ -222,7 +237,7 @@ const AdminsDetailsView = () => {
                       </td>
                     </tr>
                   ))
-                : admins.map((admin) => (
+                : paginatedAdmins.map((admin) => (
                     <tr key={admin.id} className="hover:bg-gray-50 transition-colors">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-gray-900">
@@ -291,6 +306,16 @@ const AdminsDetailsView = () => {
             </p>
           </div>
         )}
+
+        {!loading && admins.length > 0 && totalPages > 1 && (
+          <div className="border-t border-gray-200 px-6 py-4">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
+          </div>
+        )}
       </div>
 
       {/* Create / Edit Modal */}
@@ -342,13 +367,25 @@ const AdminsDetailsView = () => {
                 <div className="relative flex items-center">
                   <BiLockAlt className="absolute left-3 h-4 w-4 text-gray-400" />
                   <input
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     required={!editingId}
                     minLength={6}
                     value={form.password}
                     onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                    className="w-full rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+                    className="w-full rounded-lg border border-gray-200 py-2 pl-9 pr-9 text-sm focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3 text-gray-400 hover:text-gray-600 transition-colors"
+                    tabIndex={-1}
+                  >
+                    {showPassword ? (
+                      <FiEyeOff className="h-4 w-4" />
+                    ) : (
+                      <FiEye className="h-4 w-4" />
+                    )}
+                  </button>
                 </div>
               </div>
 

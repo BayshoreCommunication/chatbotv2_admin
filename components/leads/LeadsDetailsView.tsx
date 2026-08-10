@@ -1,26 +1,21 @@
 "use client";
 
-import {
-  deleteLeadAction,
-  getLeadsAction,
-  setLeadContactedAction,
-  Lead,
-} from "@/app/actions/leads";
+import { getLeadsAction, Lead } from "@/app/actions/leads";
+import Pagination from "@/components/shared/Pagination";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "react-hot-toast";
 import {
-  BiCheck,
   BiDownload,
   BiEnvelope,
   BiFile,
   BiGroup,
-  BiPhoneCall,
   BiRefresh,
-  BiTrash,
   BiUser,
 } from "react-icons/bi";
+
+const PAGE_SIZE = 10;
 
 function truncateWords(text: string, limit = 8): string {
   const words = text.trim().split(/\s+/);
@@ -79,6 +74,7 @@ const LeadsDetailsView = () => {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
 
   // Scroll to and briefly highlight a lead opened from the topbar search
   useEffect(() => {
@@ -91,9 +87,12 @@ const LeadsDetailsView = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await getLeadsAction();
+      // Cross-company — fetch a generous page of the most recent leads and
+      // paginate/display client-side (same pattern as the Chats page), so
+      // stat totals stay accurate across the whole fetched set.
+      const response = await getLeadsAction(100, 0);
       if (response.ok && response.data) {
-        setLeads(response.data);
+        setLeads(response.data.leads);
       } else {
         setError(response.error || "Failed to fetch leads");
         toast.error(response.error || "Failed to fetch leads");
@@ -110,51 +109,12 @@ const LeadsDetailsView = () => {
     fetchLeads();
   }, [fetchLeads]);
 
-  const handleDeleteLead = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this lead?")) return;
-
-    try {
-      const res = await deleteLeadAction(id);
-      if (res.ok) {
-        setLeads((prev) => prev.filter((l) => l.id !== id));
-        toast.success("Lead deleted successfully");
-      } else {
-        toast.error(res.error || "Failed to delete lead");
-      }
-    } catch (err) {
-      toast.error("Failed to delete lead");
-    }
-  };
-
-  const handleToggleContacted = async (lead: Lead) => {
-    const next = !lead.is_contacted;
-    setLeads((prev) =>
-      prev.map((l) => (l.id === lead.id ? { ...l, is_contacted: next } : l)),
-    );
-
-    try {
-      const res = await setLeadContactedAction(lead.id, next);
-      if (res.ok) {
-        toast.success(
-          next ? "Marked as contacted" : "Marked as not contacted",
-        );
-      } else {
-        setLeads((prev) =>
-          prev.map((l) =>
-            l.id === lead.id ? { ...l, is_contacted: !next } : l,
-          ),
-        );
-        toast.error(res.error || "Failed to update lead");
-      }
-    } catch (err) {
-      setLeads((prev) =>
-        prev.map((l) =>
-          l.id === lead.id ? { ...l, is_contacted: !next } : l,
-        ),
-      );
-      toast.error("Failed to update lead");
-    }
-  };
+  const totalPages = Math.max(1, Math.ceil(leads.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedLeads = useMemo(
+    () => leads.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [leads, currentPage],
+  );
 
   // Calculate statistics
   const totalLeads = leads.length;
@@ -206,6 +166,7 @@ const LeadsDetailsView = () => {
     // Define headers
     const headers = [
       "ID",
+      "Organization",
       "Name",
       "Email",
       "Phone",
@@ -220,6 +181,7 @@ const LeadsDetailsView = () => {
       ...leads.map((lead) =>
         [
           `"${lead.id}"`,
+          `"${lead.company_name || ""}"`,
           `"${lead.name || ""}"`,
           `"${lead.email || ""}"`,
           `"${lead.phone || ""}"`,
@@ -244,8 +206,6 @@ const LeadsDetailsView = () => {
     toast.success("CSV download started");
   };
 
-  console.log("LeadsDetailsView rendered with leads:", leads);
-
   return (
     <div className="flex flex-col gap-6 bg-gray-50 min-h-screen">
       {/* Header */}
@@ -254,8 +214,8 @@ const LeadsDetailsView = () => {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Visitor Leads</h1>
             <p className="text-sm text-gray-500 mt-1">
-              View and manage all visitor contact information collected by your
-              chatbot
+              View and manage all visitor contact information collected across
+              every organization&apos;s chatbot
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -315,6 +275,9 @@ const LeadsDetailsView = () => {
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                  Organization
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
                   Name
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
@@ -329,18 +292,15 @@ const LeadsDetailsView = () => {
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
                   Date
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                  Contacted
-                </th>
-                <th className="px-6 py-3 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                  Action
-                </th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {loading
                 ? Array.from({ length: 5 }).map((_, i) => (
                     <tr key={i}>
+                      <td className="px-6 py-4">
+                        <div className="h-4 w-32 bg-gray-100 animate-pulse rounded"></div>
+                      </td>
                       <td className="px-6 py-4">
                         <div className="h-4 w-24 bg-gray-100 animate-pulse rounded"></div>
                       </td>
@@ -356,16 +316,10 @@ const LeadsDetailsView = () => {
                       <td className="px-6 py-4">
                         <div className="h-4 w-28 bg-gray-100 animate-pulse rounded"></div>
                       </td>
-                      <td className="px-6 py-4">
-                        <div className="h-4 w-20 bg-gray-100 animate-pulse rounded"></div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="h-4 w-8 bg-gray-100 animate-pulse rounded ml-auto"></div>
-                      </td>
                     </tr>
                   ))
-                : leads.length > 0
-                  ? leads.map((lead) => (
+                : paginatedLeads.length > 0
+                  ? paginatedLeads.map((lead) => (
                       <tr
                         key={lead.id}
                         id={`lead-row-${lead.id}`}
@@ -375,6 +329,18 @@ const LeadsDetailsView = () => {
                             : "hover:bg-gray-50"
                         }`}
                       >
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="flex items-center gap-2.5">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-bold text-blue-600">
+                              {(lead.company_name || "?").charAt(0).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-gray-900 truncate max-w-[140px]">
+                                {lead.company_name || "Unknown"}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm font-medium text-gray-900">
                             {lead.name || "N/A"}
@@ -408,37 +374,6 @@ const LeadsDetailsView = () => {
                             {new Date(lead.created_at).toLocaleDateString()}
                           </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <button
-                            onClick={() => handleToggleContacted(lead)}
-                            title={
-                              lead.is_contacted
-                                ? "Mark as not contacted"
-                                : "Mark as contacted"
-                            }
-                            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                              lead.is_contacted
-                                ? "bg-green-50 text-green-700 hover:bg-green-100"
-                                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                            }`}
-                          >
-                            {lead.is_contacted ? (
-                              <BiCheck size={16} />
-                            ) : (
-                              <BiPhoneCall size={14} />
-                            )}
-                            {lead.is_contacted ? "Contacted" : "Not contacted"}
-                          </button>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-right">
-                          <button
-                            onClick={() => handleDeleteLead(lead.id)}
-                            className="text-red-500 hover:text-red-700 transition-colors p-1"
-                            title="Delete Lead"
-                          >
-                            <BiTrash size={18} />
-                          </button>
-                        </td>
                       </tr>
                     ))
                   : null}
@@ -456,9 +391,19 @@ const LeadsDetailsView = () => {
               No leads captured yet
             </h3>
             <p className="text-gray-500 text-sm max-w-xs mx-auto">
-              Once your chatbot starts capturing visitor information, they will
-              appear here.
+              Once any organization&apos;s chatbot starts capturing visitor
+              information, they will appear here.
             </p>
+          </div>
+        )}
+
+        {!loading && leads.length > 0 && totalPages > 1 && (
+          <div className="border-t border-gray-200 px-6 py-4">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
           </div>
         )}
       </div>

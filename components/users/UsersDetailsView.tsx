@@ -2,6 +2,7 @@
 
 import { getAllUserData, UserFull } from "@/app/actions/user";
 import { getUserStage, StageKey } from "@/lib/userStage";
+import Pagination from "@/components/shared/Pagination";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
@@ -13,12 +14,15 @@ import {
   BiUserPlus,
 } from "react-icons/bi";
 
+const PAGE_SIZE = 10;
+
 const UsersDetailsView = () => {
   const router = useRouter();
   const [users, setUsers] = useState<UserFull[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
@@ -41,6 +45,18 @@ const UsersDetailsView = () => {
       u.company_name.toLowerCase().includes(query.toLowerCase()) ||
       u.email.toLowerCase().includes(query.toLowerCase()),
   );
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = useMemo(
+    () => filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [filtered, currentPage],
+  );
+
+  const handleSearchChange = (value: string) => {
+    setQuery(value);
+    setPage(1);
+  };
 
   const stageCounts = useMemo(() => {
     const counts: Record<StageKey, number> = {
@@ -104,7 +120,7 @@ const UsersDetailsView = () => {
             <BiSearch className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <input
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Search by company or email..."
               className="w-64 rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
             />
@@ -190,7 +206,7 @@ const UsersDetailsView = () => {
                       </td>
                     </tr>
                   ))
-                : filtered.map((user) => {
+                : paginated.map((user) => {
                     const stage = getUserStage(user);
                     return (
                       <tr
@@ -253,6 +269,16 @@ const UsersDetailsView = () => {
             <p className="text-gray-500 text-sm">
               {query ? "Try a different search term." : "No one has signed up yet."}
             </p>
+          </div>
+        )}
+
+        {!loading && filtered.length > 0 && totalPages > 1 && (
+          <div className="border-t border-gray-200 px-6 py-4">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
           </div>
         )}
       </div>

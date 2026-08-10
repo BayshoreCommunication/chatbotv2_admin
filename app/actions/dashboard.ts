@@ -49,11 +49,6 @@ export type LeadCategory = {
   count: number;
 };
 
-export type SignupMonth = {
-  month: string;
-  count: number;
-};
-
 export type PlatformStats = {
   total_companies: number;
   active_subscriptions: number;
@@ -63,7 +58,20 @@ export type PlatformStats = {
   trained_companies: number;
   avg_kb_score: number;
   plan_distribution: Record<string, number>;
-  signups_by_month: SignupMonth[];
+};
+
+export type SignupTrendPeriod = "monthly" | "yearly";
+
+export type SignupTrendPoint = {
+  label: string;
+  signups: number;
+  leads: number;
+  conversions: number;
+};
+
+export type SignupTrends = {
+  period: SignupTrendPeriod;
+  points: SignupTrendPoint[];
 };
 
 type ActionResult<T> =
@@ -164,4 +172,10 @@ export async function getDashboardLeadCategoriesAction(
 // can view it.
 export async function getPlatformStatsAction(): Promise<ActionResult<PlatformStats>> {
   return apiFetch(`/api/v1/admin/platform-stats`);
+}
+
+export async function getSignupTrendsAction(
+  period: SignupTrendPeriod = "monthly",
+): Promise<ActionResult<SignupTrends>> {
+  return apiFetch(`/api/v1/admin/platform-stats/trends`, { period });
 }

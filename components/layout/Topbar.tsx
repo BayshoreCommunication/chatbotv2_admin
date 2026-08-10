@@ -13,20 +13,24 @@ import { useSidebarContext } from "@/lib/SidebarContext";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "react-hot-toast";
 import {
   BiBell,
-  BiBot,
-  BiCalendar,
-  BiChat,
   BiChevronDown,
   BiCog,
-  BiGridAlt,
+  BiEnvelope,
+  BiHome,
+  BiListUl,
   BiLogOut,
+  BiMessage,
   BiSearch,
   BiUser,
+  BiUserCircle,
   BiUserPin,
-  BiWallet,
 } from "react-icons/bi";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.bayshorecommunication.com";
+const WS_BASE = API_URL.replace(/^https/, "wss").replace(/^http/, "ws");
 
 interface User {
   name?: string | null;
@@ -38,20 +42,19 @@ interface User {
 type SearchPage = {
   label: string;
   href: string;
-  icon: typeof BiGridAlt;
+  icon: typeof BiHome;
 };
 
+// Kept in sync with admin/config/navigation.tsx (the sidebar) plus Account
+// Settings, which lives at /user-settings but isn't in the sidebar itself.
 const SEARCH_PAGES: SearchPage[] = [
-  { label: "Dashboard", href: "/dashboard", icon: BiGridAlt },
-  { label: "Leads", href: "/leads", icon: BiUserPin },
-  { label: "Chats", href: "/chats", icon: BiChat },
-  { label: "AI", href: "/ai", icon: BiBot },
-  { label: "Train AI", href: "/train-ai", icon: BiBot },
-  { label: "Appointments", href: "/appointments", icon: BiCalendar },
+  { label: "Dashboard", href: "/dashboard", icon: BiHome },
+  { label: "Users", href: "/users", icon: BiUser },
+  { label: "Leads", href: "/leads", icon: BiListUl },
+  { label: "Chats", href: "/chats", icon: BiMessage },
+  { label: "Messages", href: "/messages", icon: BiEnvelope },
   { label: "Settings", href: "/settings", icon: BiCog },
-  { label: "Account Settings", href: "/user-settings", icon: BiUser },
-  { label: "Widget Settings", href: "/widget-settings", icon: BiCog },
-  { label: "Billing", href: "/billing", icon: BiWallet },
+  { label: "Account Settings", href: "/user-settings", icon: BiUserCircle },
 ];
 
 const Topbar = () => {
@@ -146,18 +149,74 @@ const Topbar = () => {
     };
   }, []);
 
-  // Poll for the unread count every 30s so the bell badge stays near-real-time
-  // without the cost/complexity of a persistent websocket connection.
+  const fetchUnreadCount = async () => {
+    const res = await getUnreadNotificationCountAction();
+    if (res.ok && typeof res.count === "number") {
+      setUnreadCount(res.count);
+    }
+  };
+
+  // Fallback poll — the websocket below is the primary real-time path, this
+  // just re-syncs the badge if the socket drops and hasn't reconnected yet
+  // (or the tab was backgrounded and missed a push).
   useEffect(() => {
-    const fetchCount = async () => {
-      const res = await getUnreadNotificationCountAction();
-      if (res.ok && typeof res.count === "number") {
-        setUnreadCount(res.count);
-      }
-    };
-    fetchCount();
-    const interval = setInterval(fetchCount, 30000);
+    fetchUnreadCount();
+    const interval = setInterval(fetchUnreadCount, 60000);
     return () => clearInterval(interval);
+  }, []);
+
+  // Live push — every notification created anywhere on the platform (any
+  // organization, any type: new lead, new chat, subscription events) is
+  // broadcast the instant it's written (see backend notification_service.py's
+  // `_insert()` → ws_manager.notify_admin). Badge bumps immediately, and the
+  // dropdown list (if already loaded) gets the new row prepended live.
+  useEffect(() => {
+    let unmounted = false;
+    let ws: WebSocket | null = null;
+    let pingInterval: ReturnType<typeof setInterval> | null = null;
+    let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+
+    const connect = () => {
+      ws = new WebSocket(`${WS_BASE}/api/v1/admin/notifications/ws`);
+
+      ws.onopen = () => {
+        pingInterval = setInterval(() => {
+          if (ws?.readyState === WebSocket.OPEN) ws.send("ping");
+        }, 25000);
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type !== "notification" || !data.notification) return;
+          const notification: Notification = data.notification;
+
+          setUnreadCount((prev) => prev + 1);
+          setNotifications((prev) => [notification, ...prev].slice(0, 50));
+          toast(`${notification.company_name}: ${notification.title}`, {
+            icon: "🔔",
+          });
+        } catch {
+          // ignore malformed frames
+        }
+      };
+
+      ws.onclose = () => {
+        if (pingInterval) clearInterval(pingInterval);
+        if (!unmounted) reconnectTimeout = setTimeout(connect, 3000);
+      };
+
+      ws.onerror = () => ws?.close();
+    };
+
+    connect();
+
+    return () => {
+      unmounted = true;
+      if (pingInterval) clearInterval(pingInterval);
+      if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      ws?.close();
+    };
   }, []);
 
   // Close notifications dropdown when clicking outside
@@ -197,6 +256,10 @@ const Topbar = () => {
     setIsNotifOpen(false);
     if (notification.lead_id) {
       router.push(`/leads?leadId=${notification.lead_id}`);
+    } else if (notification.company_id) {
+      // Chat/subscription events have no lead_id — land on that
+      // organization's chat history instead of doing nothing.
+      router.push(`/chats/${notification.company_id}`);
     }
   };
 
@@ -451,6 +514,9 @@ const Topbar = () => {
                         <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />
                       )}
                     </div>
+                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600">
+                      {notification.company_name}
+                    </span>
                     <p className="text-xs text-gray-500">
                       {notification.message}
                     </p>
