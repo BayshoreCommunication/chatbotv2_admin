@@ -1,6 +1,12 @@
 "use client";
 
+import {
+  getTokenUsageOverviewAction,
+  type TokenUsageOverview,
+  type UsagePeriod,
+} from "@/app/actions/tokenUsage";
 import { getAllUserData, UserFull } from "@/app/actions/user";
+import { formatTokens, formatUsd, PERIODS } from "@/lib/tokenUsage";
 import { getUserStage, StageKey } from "@/lib/userStage";
 import Pagination from "@/components/shared/Pagination";
 import { useRouter } from "next/navigation";
@@ -8,8 +14,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
 import {
   BiCheckShield,
+  BiChip,
   BiCrown,
+  BiDownArrowAlt,
   BiSearch,
+  BiUpArrowAlt,
   BiUserCheck,
   BiUserPlus,
 } from "react-icons/bi";
@@ -23,6 +32,37 @@ const UsersDetailsView = () => {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+
+  // Token usage for the selected period, keyed by company (= user) id.
+  const [usagePeriod, setUsagePeriod] = useState<UsagePeriod>("month");
+  const [usage, setUsage] = useState<TokenUsageOverview | null>(null);
+  const [usageLoading, setUsageLoading] = useState(true);
+  const [sortByCost, setSortByCost] = useState<"desc" | "asc" | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getTokenUsageOverviewAction(usagePeriod).then((res) => {
+      if (cancelled) return;
+      if (res.ok) setUsage(res.data);
+      else toast.error(res.error || "Failed to load token usage");
+      setUsageLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [usagePeriod]);
+
+  const changeUsagePeriod = (period: UsagePeriod) => {
+    if (period === usagePeriod) return;
+    setUsageLoading(true);
+    setUsagePeriod(period);
+  };
+
+  const usageByCompany = useMemo(() => {
+    const map = new Map<string, { total_tokens: number; cost_usd: number }>();
+    usage?.companies.forEach((c) => map.set(c.company_id, c));
+    return map;
+  }, [usage]);
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
@@ -40,11 +80,23 @@ const UsersDetailsView = () => {
     fetchUsers();
   }, [fetchUsers]);
 
-  const filtered = users.filter(
-    (u) =>
-      u.company_name.toLowerCase().includes(query.toLowerCase()) ||
-      u.email.toLowerCase().includes(query.toLowerCase()),
-  );
+  const filtered = useMemo(() => {
+    const matches = users.filter(
+      (u) =>
+        u.company_name.toLowerCase().includes(query.toLowerCase()) ||
+        u.email.toLowerCase().includes(query.toLowerCase()),
+    );
+    if (!sortByCost) return matches;
+    const cost = (id: string) => usageByCompany.get(id)?.cost_usd ?? 0;
+    return [...matches].sort((a, b) =>
+      sortByCost === "desc" ? cost(b.id) - cost(a.id) : cost(a.id) - cost(b.id),
+    );
+  }, [users, query, sortByCost, usageByCompany]);
+
+  const toggleCostSort = () => {
+    setSortByCost((s) => (s === null ? "desc" : s === "desc" ? "asc" : null));
+    setPage(1);
+  };
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -129,7 +181,7 @@ const UsersDetailsView = () => {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {stats.map((stat, index) => (
           <div
             key={index}
@@ -154,10 +206,53 @@ const UsersDetailsView = () => {
             </p>
           </div>
         ))}
+
+        {/* Token usage across every company, for the selected period */}
+        <div className="rounded border border-gray-200 bg-white p-5 hover:shadow-sm transition-shadow">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-50">
+              <span className="text-sky-600">
+                <BiChip size={20} />
+              </span>
+            </div>
+            <h3 className="text-sm font-medium text-gray-700">
+              Tokens – {PERIODS.find((p) => p.key === usagePeriod)?.label}
+            </h3>
+          </div>
+          {usageLoading || !usage ? (
+            <span className="block h-8 w-24 bg-gray-100 animate-pulse rounded"></span>
+          ) : (
+            <div className="flex items-baseline gap-2 flex-wrap">
+              <p className="text-3xl font-bold text-gray-900">{formatTokens(usage.totals.total_tokens)}</p>
+              <p className="text-sm font-medium text-gray-500">≈ {formatUsd(usage.totals.cost_usd)}</p>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Users Table */}
       <div className="rounded border border-gray-200 bg-white overflow-hidden">
+        {/* Which period the Tokens / Est. Cost columns show */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-6 py-3">
+          <p className="text-sm font-medium text-gray-700">Token usage period</p>
+          <div className="flex flex-wrap rounded-lg bg-gray-100 p-0.5 text-xs font-medium">
+            {PERIODS.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => changeUsagePeriod(p.key)}
+                aria-pressed={usagePeriod === p.key}
+                className={`rounded-md px-3 py-1.5 transition-colors ${
+                  usagePeriod === p.key
+                    ? "bg-white text-gray-900 shadow-sm"
+                    : "text-gray-500 hover:text-gray-800"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-200">
@@ -176,6 +271,28 @@ const UsersDetailsView = () => {
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
                   Status
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                  Tokens
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                  <button
+                    type="button"
+                    onClick={toggleCostSort}
+                    className="inline-flex items-center gap-1 uppercase tracking-wider hover:text-gray-900"
+                    title="Sort by estimated cost"
+                  >
+                    Est. Cost
+                    {sortByCost === "desc" ? (
+                      <BiDownArrowAlt size={14} />
+                    ) : sortByCost === "asc" ? (
+                      <BiUpArrowAlt size={14} />
+                    ) : (
+                      <span className="text-gray-300">
+                        <BiDownArrowAlt size={14} />
+                      </span>
+                    )}
+                  </button>
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
                   Signed Up
@@ -202,12 +319,19 @@ const UsersDetailsView = () => {
                         <div className="h-4 w-16 bg-gray-100 animate-pulse rounded"></div>
                       </td>
                       <td className="px-6 py-4">
+                        <div className="h-4 w-14 bg-gray-100 animate-pulse rounded"></div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="h-4 w-16 bg-gray-100 animate-pulse rounded"></div>
+                      </td>
+                      <td className="px-6 py-4">
                         <div className="h-4 w-24 bg-gray-100 animate-pulse rounded"></div>
                       </td>
                     </tr>
                   ))
                 : paginated.map((user) => {
                     const stage = getUserStage(user);
+                    const used = usageByCompany.get(user.id);
                     return (
                       <tr
                         key={user.id}
@@ -250,6 +374,24 @@ const UsersDetailsView = () => {
                           >
                             {user.is_active ? "Active" : "Inactive"}
                           </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {usageLoading ? (
+                            <div className="h-4 w-14 bg-gray-100 animate-pulse rounded"></div>
+                          ) : used ? (
+                            formatTokens(used.total_tokens)
+                          ) : (
+                            <span className="text-gray-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                          {usageLoading ? (
+                            <div className="h-4 w-16 bg-gray-100 animate-pulse rounded"></div>
+                          ) : used ? (
+                            formatUsd(used.cost_usd)
+                          ) : (
+                            <span className="font-normal text-gray-400">—</span>
+                          )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                           {new Date(user.created_at).toLocaleDateString()}

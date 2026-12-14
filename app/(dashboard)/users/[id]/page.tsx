@@ -1,4 +1,5 @@
 import { getUserById } from "@/app/actions/user";
+import TokenUsageSection from "@/components/users/TokenUsageSection";
 import { getUserStage } from "@/lib/userStage";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -399,6 +400,9 @@ export default async function UserDetailsPage({
           </div>
         </div>
       </div>
+
+      {/* Token usage — loads on its own, with its own skeleton */}
+      <TokenUsageSection companyId={user.id} />
     </div>
   );
 }
