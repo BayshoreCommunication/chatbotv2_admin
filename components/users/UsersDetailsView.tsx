@@ -15,6 +15,7 @@ import { toast } from "react-hot-toast";
 import {
   BiCheckShield,
   BiChip,
+  BiChevronDown,
   BiCrown,
   BiDownArrowAlt,
   BiSearch,
@@ -34,7 +35,7 @@ const UsersDetailsView = () => {
   const [page, setPage] = useState(1);
 
   // Token usage for the selected period, keyed by company (= user) id.
-  const [usagePeriod, setUsagePeriod] = useState<UsagePeriod>("month");
+  const [usagePeriod, setUsagePeriod] = useState<UsagePeriod>("all");
   const [usage, setUsage] = useState<TokenUsageOverview | null>(null);
   const [usageLoading, setUsageLoading] = useState(true);
   const [sortByCost, setSortByCost] = useState<"desc" | "asc" | null>(null);
@@ -234,23 +235,26 @@ const UsersDetailsView = () => {
       <div className="rounded border border-gray-200 bg-white overflow-hidden">
         {/* Which period the Tokens / Est. Cost columns show */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-6 py-3">
-          <p className="text-sm font-medium text-gray-700">Token usage period</p>
-          <div className="flex flex-wrap rounded-lg bg-gray-100 p-0.5 text-xs font-medium">
-            {PERIODS.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                onClick={() => changeUsagePeriod(p.key)}
-                aria-pressed={usagePeriod === p.key}
-                className={`rounded-md px-3 py-1.5 transition-colors ${
-                  usagePeriod === p.key
-                    ? "bg-white text-gray-900 shadow-sm"
-                    : "text-gray-500 hover:text-gray-800"
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
+          <label htmlFor="token-usage-period" className="text-sm font-medium text-gray-700">
+            Token usage period
+          </label>
+          <div className="relative">
+            <select
+              id="token-usage-period"
+              value={usagePeriod}
+              onChange={(e) => changeUsagePeriod(e.target.value as UsagePeriod)}
+              className="appearance-none cursor-pointer rounded-lg border border-gray-200 bg-white py-1.5 pl-3 pr-9 text-sm font-medium text-gray-800 hover:border-gray-300 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+            >
+              {PERIODS.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <BiChevronDown
+              size={18}
+              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500"
+            />
           </div>
         </div>
         <div className="overflow-x-auto">

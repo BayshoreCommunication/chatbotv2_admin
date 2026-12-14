@@ -1,6 +1,6 @@
 import { getUserById } from "@/app/actions/user";
-import TokenUsageSection from "@/components/users/TokenUsageSection";
-import { getUserStage } from "@/lib/userStage";
+import ChannelsSection from "@/components/users/ChannelsSection";
+import TokenUsageBadge from "@/components/users/TokenUsageBadge";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
@@ -189,7 +189,6 @@ export default async function UserDetailsPage({
   }
 
   const user = res.data;
-  const stage = getUserStage(user);
   const hasWidget = Boolean(user.vector_store_id);
   const train = user.train_data;
 
@@ -251,9 +250,7 @@ export default async function UserDetailsPage({
               <p className="text-sm text-gray-500">{user.company_type}</p>
             </div>
           </div>
-          <span className={`rounded-full px-3 py-1 text-xs font-medium ${stage.badgeClass}`}>
-            {stage.label}
-          </span>
+          <TokenUsageBadge companyId={user.id} />
         </div>
       </div>
 
@@ -264,6 +261,9 @@ export default async function UserDetailsPage({
         </h2>
         <JourneyTracker steps={steps} />
       </div>
+
+      {/* Widget & channels — loads on its own, with its own skeleton */}
+      <ChannelsSection companyId={user.id} />
 
       {/* Details */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -401,8 +401,6 @@ export default async function UserDetailsPage({
         </div>
       </div>
 
-      {/* Token usage — loads on its own, with its own skeleton */}
-      <TokenUsageSection companyId={user.id} />
     </div>
   );
 }
