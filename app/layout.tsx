@@ -17,8 +17,12 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://admin.goconverto.c
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Go Converto Admin",
+  title: {
+    default: "Go Converto Admin",
+    template: "%s | Go Converto Admin",
+  },
   description: "Internal admin panel for managing the Go Converto platform.",
+  applicationName: "Go Converto Admin",
   openGraph: {
     title: "Go Converto Admin",
     description: "Internal admin panel for managing the Go Converto platform.",

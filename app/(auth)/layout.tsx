@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AI Assistant",
-  description: "Your intelligent workflow partner",
+  title: "Sign In",
+  description: "Sign in to the Go Converto admin panel.",
 };
 
 export default async function LandingPageLayout({
